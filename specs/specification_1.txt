@@ -1,0 +1,958 @@
+# SPECIFICATION — GeneXus Export XML Processing Backend
+
+## 1. Purpose
+
+Define a backend application that processes a GeneXus export XML file and generates a filesystem-based representation of the Knowledge Base (KB), including structured extraction of object definitions and their internal components.
+
+This specification strictly follows Spec-Driven Development. No functionality outside this document is allowed.
+
+---
+
+## 2. Scope
+
+The application must:
+
+1. Read a GeneXus export XML file.
+2. Parse and interpret all contained objects.
+3. Reconstruct a directory structure equivalent to the KB module/folder organization.
+4. Generate one text file per object containing its extracted definition.
+5. Persist all results using the filesystem only.
+
+---
+
+## 3. Input Definition
+
+### 3.1 File Type
+
+* Only `.xml` files are allowed.
+
+### 3.2 Source
+
+* The XML file is the result of a GeneXus export operation.
+* The file contains multiple objects of different types.
+
+---
+
+## 4. Conceptual Model
+
+### 4.1 Object Entity
+
+Each `<Object>` node represents a GeneXus object.
+
+#### Required Attributes
+
+| Field | XML Tag    | Description                                    |
+| ----- | ---------- | ---------------------------------------------- |
+| GUID  | `ObjId`    | Unique identifier                              |
+| Name  | `ObjName`  | Object name                                    |
+| Type  | `ObjClass` | Object type (Transaction, Procedure, WebPanel) |
+
+---
+
+## 5. XML Structure Interpretation
+
+### 5.1 Root Node
+
+* `<ExportFile>` is the root container.
+
+### 5.2 Object Container
+
+* `<Objects>` contains multiple `<Object>` nodes.
+
+### 5.3 Object Parsing Rule
+
+* Each `<Object>` must be processed independently.
+* Missing required fields invalidates the object.
+
+---
+
+## 6. Parsing Specification
+
+### 6.1 Metadata Extraction
+
+From each `<Object>`:
+
+* Extract `ObjId` as GUID
+* Extract `ObjName` as Name
+* Extract `ObjClass` as Type
+
+These fields are mandatory.
+
+---
+
+### 6.2 Rules Extraction
+
+#### Location
+
+* `<Rules>` node inside `<Object>`
+
+#### Structure
+
+* Contains multiple `<Rule>` nodes
+* Each `<Rule>` contains `<Text>`
+
+#### Parsing Rules
+
+* If `<Rules>` exists:
+
+  * Extract all `<Text>` values
+* If not present:
+
+  * Rules list is empty
+
+---
+
+### 6.3 Source Extraction
+
+#### Location
+
+* `<Source>` node
+
+#### Characteristics
+
+* May be wrapped in CDATA
+* Contains procedural logic
+
+#### Parsing Rules
+
+* Extract full content as raw text
+* Do not transform or interpret at this stage
+
+---
+
+### 6.4 Conditions Extraction
+
+#### Location
+
+* `<Conditions>` node
+
+#### Structure
+
+* Contains `<Condition>` nodes
+* Each contains `<Text>`
+
+#### Parsing Rules
+
+* Extract all condition texts
+* If node does not exist:
+
+  * Conditions list is empty
+
+---
+
+### 6.5 Variables Extraction
+
+#### Location
+
+* `<Variables>` node
+
+#### Structure
+
+Each `<Variable>` includes:
+
+| Field | Description         |
+| ----- | ------------------- |
+| Name  | Variable identifier |
+| Type  | Data type           |
+
+#### Parsing Rules
+
+* Extract all variables as structured entries
+* If node does not exist:
+
+  * Variables list is empty
+
+---
+
+### 6.6 Dependency Detection
+
+#### Source
+
+* Derived from `<Source>` content
+
+#### Nature
+
+* Dependencies are not explicitly defined in XML
+* Must be inferred from code
+
+#### Detection Rules
+
+A dependency is identified when:
+
+* A callable pattern is detected (identifier followed by parentheses)
+
+#### Exclusions
+
+* Language control structures
+* Built-in functions
+
+#### Output
+
+* List of referenced object names
+
+---
+
+## 7. Output Structure
+
+### 7.1 Directory Structure
+
+* Root directory: `Kb_src/`
+* Structure must mirror GeneXus KB module/folder organization
+
+### 7.2 File Generation
+
+For each object:
+
+* Create one `.txt` file
+* File name must match object name
+* File location must match object location in KB
+
+---
+
+## 8. Object File Content Specification
+
+Each generated file must contain:
+
+### 8.1 Header Section
+
+* Object Name
+* Object Type
+* GUID
+
+### 8.2 Rules Section
+
+* List of rules (if any)
+
+### 8.3 Variables Section
+
+* List of variables with type
+
+### 8.4 Conditions Section
+
+* List of conditions (if any)
+
+### 8.5 Source Section
+
+* Full source code
+
+### 8.6 Dependencies Section
+
+* List of detected object calls
+
+---
+
+## 9. Auxiliary Outputs
+
+### 9.1 KB Tree File
+
+* File name: `kbtree`
+* Contains the directory structure generated
+
+### 9.2 Log File
+
+* File name: `proceso.log`
+* Located at project root
+* Must log each processed object
+
+---
+
+## 10. Execution Model
+
+### 10.1 Invocation
+
+* Executed via Python command
+* Receives XML file path as parameter
+
+---
+
+## 11. Processing Flow
+
+1. Read XML file
+2. Validate file format
+3. Parse XML structure
+4. Iterate over all `<Object>` nodes
+5. Extract object data according to parsing rules
+6. Determine object location in KB structure
+7. Create directory structure
+8. Generate object files
+9. Update KB tree structure
+10. Log processing activity
+
+---
+
+## 12. Validations
+
+* Reject non-XML files
+* Ensure required fields exist per object
+* Ensure filesystem write integrity
+
+---
+
+## 13. Constraints
+
+* No database usage
+* No frontend
+* No authentication
+* No additional features beyond this specification
+
+---
+
+## 14. Technical Requirements
+
+* Modular code structure
+* Clear separation between parsing and file generation
+
+---
+
+## 15. Acceptance Criteria
+
+The system is considered valid if:
+
+* All objects in the XML are processed
+* Directory structure matches KB structure
+* Each object generates a corresponding file
+* Extracted data matches XML content
+* Log file records all operations
+* KB tree file reflects actual structure
+
+---
+
+## 16. Final Rule
+
+The implementation must strictly adhere to this specification. Any deviation is not allowed.
+
+# SPEC EXTENSION — Variable Definition and Usage Analysis
+
+## 17. Purpose of Extension
+
+Extend the existing specification to:
+
+1. Incorporate a normalized variable definition section in each parsed object.
+2. Enable detection of:
+
+   * Variables used but not defined
+   * Variables defined but not used
+3. Generate a centralized code review report.
+
+---
+
+## 18. Variable Definition Model
+
+### 18.1 Variable Identity
+
+A variable is defined as:
+
+* Any identifier declared in `<Variables>`
+* Must be treated as case-insensitive
+* Must include the prefix `&` as part of its identity
+
+---
+
+## 19. Parsing Extension — Variables Section
+
+### 19.1 Source of Truth
+
+Variables must be extracted from:
+
+* `<Variables>` node inside `<Object>`
+
+### 19.2 Extraction Rules
+
+For each `<Variable>`:
+
+* Extract `Name`
+* Extract `Type`
+
+### 19.3 Normalization Rules
+
+* Ensure all variable names:
+
+  * Include prefix `&`
+  * Are stored in a normalized format (case-insensitive comparison)
+* Preserve original casing for output representation
+
+---
+
+## 20. Object File — Variables Section Format
+
+A new mandatory section must be included in each generated object file.
+
+### 20.1 Section Name
+
+```
+[VARIABLES]
+```
+
+### 20.2 Structure
+
+Each variable must be represented in a structured and machine-readable format.
+
+### 20.3 Format Rules
+
+Each line must follow:
+
+```
+<variable_name>|<type>|DEFINED
+```
+
+### 20.4 Example
+
+```
+&Saldo|Numeric|DEFINED
+&ClienteId|VarChar|DEFINED
+```
+
+### 20.5 Constraints
+
+* One variable per line
+* No free text allowed
+* Strict delimiter: pipe (`|`)
+
+---
+
+## 21. Variable Usage Detection
+
+### 21.1 Source
+
+* `<Source>` content of the object
+
+### 21.2 Detection Rules
+
+A variable usage is defined as:
+
+* Any token that:
+
+  * Starts with `&`
+  * Is followed by alphanumeric characters or underscore
+
+### 21.3 Extraction Constraints
+
+* Ignore:
+
+  * Comments
+  * String literals (if detectable)
+* Must be tolerant to formatting variations
+
+---
+
+## 22. Variable Analysis Model
+
+For each object, define two sets:
+
+### 22.1 Defined Variables Set
+
+* All variables extracted from `<Variables>`
+
+### 22.2 Used Variables Set
+
+* All variables detected in `<Source>`
+
+---
+
+## 23. Code Review Rules
+
+### 23.1 Undefined Variables
+
+A variable is considered **undefined** if:
+
+* It exists in Used Variables Set
+* It does NOT exist in Defined Variables Set
+
+---
+
+### 23.2 Unused Variables
+
+A variable is considered **unused** if:
+
+* It exists in Defined Variables Set
+* It does NOT exist in Used Variables Set
+
+---
+
+## 24. Code Review Output File
+
+### 24.1 File Name
+
+```
+codereview.json
+```
+
+### 24.2 Location
+
+* Root directory of the project
+
+---
+
+## 25. Code Review File Structure
+
+The file must be a JSON array.
+
+Each entry represents one issue.
+
+### 25.1 Entry Structure
+
+| Field    | Description      |
+| -------- | ---------------- |
+| file     | Object file name |
+| variable | Variable name    |
+| issue    | Type of issue    |
+
+---
+
+### 25.2 Issue Types
+
+Allowed values:
+
+* `"undefined"`
+* `"unused"`
+
+---
+
+### 25.3 Example
+
+```json
+[
+  {
+    "file": "CalcularSaldo.txt",
+    "variable": "&Total",
+    "issue": "undefined"
+  },
+  {
+    "file": "Cliente.txt",
+    "variable": "&Direccion",
+    "issue": "unused"
+  }
+]
+```
+
+---
+
+## 26. Processing Flow Extension
+
+The global flow must be extended as follows:
+
+1. Parse XML
+2. Extract object metadata
+3. Extract variables (Defined Variables Set)
+4. Extract source
+5. Detect variable usage (Used Variables Set)
+6. Generate object file with VARIABLES section
+7. Evaluate:
+
+   * Undefined variables
+   * Unused variables
+8. Append findings to in-memory review structure
+9. After processing all objects:
+
+   * Generate `codereview.json`
+
+---
+
+## 27. Validation Rules
+
+* Variable comparison must be case-insensitive
+* Prefix `&` is mandatory for detection and comparison
+* Duplicate variables must be ignored in sets
+
+---
+
+## 28. Constraints
+
+* No additional parsing of GeneXus syntax beyond variable detection
+* No modification of existing sections
+* No external dependencies
+
+---
+
+## 29. Acceptance Criteria
+
+The extension is valid if:
+
+* All object files include a correctly formatted `[VARIABLES]` section
+* All variables are correctly extracted from XML
+* All variable usages are correctly detected from source
+* `codereview.json` is generated
+* The file contains:
+
+  * All undefined variables
+  * All unused variables
+* No false positives caused by case sensitivity
+
+---
+
+## 30. Final Rule
+
+This extension must be implemented without altering existing behavior, only extending it. All outputs must remain deterministic and reproducible.
+
+# SPEC UPDATE — Code Review Output Structure Refactoring
+
+## 31. Purpose
+
+Refactor the structure of the `codereview.json` output file to group issues by object instead of using a flat list.
+
+---
+
+## 32. Current Problem
+
+The current structure generates one entry per issue:
+
+```json
+[
+  {
+    "file": "TLocalidades.txt",
+    "variable": "&btntooltip",
+    "issue": "undefined"
+  },
+  {
+    "file": "TLocalidades.txt",
+    "variable": "&useractivitytype",
+    "issue": "undefined"
+  }
+]
+```
+
+This leads to:
+
+* Repetition of the same file name
+* Lack of grouping per object
+* Difficult post-processing
+
+---
+
+## 33. New Output Model
+
+The `codereview.json` file must be restructured to group issues by object.
+
+---
+
+## 34. Root Structure
+
+The file must be a JSON object (not an array).
+
+Each key represents an object file.
+
+---
+
+## 35. Object Node Structure
+
+Each object must contain a list of issues.
+
+### 35.1 Structure Definition
+
+```json
+{
+  "<file_name>": {
+    "issues": [
+      {
+        "variable": "<variable_name>",
+        "issue": "<issue_type>"
+      }
+    ]
+  }
+}
+```
+
+---
+
+## 36. Example
+
+```json
+{
+  "TLocalidades.txt": {
+    "issues": [
+      {
+        "variable": "&btntooltip",
+        "issue": "undefined"
+      },
+      {
+        "variable": "&useractivitytype",
+        "issue": "undefined"
+      }
+    ]
+  },
+  "Cliente.txt": {
+    "issues": [
+      {
+        "variable": "&direccion",
+        "issue": "unused"
+      }
+    ]
+  }
+}
+```
+
+---
+
+## 37. Generation Rules
+
+### 37.1 Grouping
+
+* All issues belonging to the same object must be grouped under a single node
+* The key must be the file name (including `.txt`)
+
+---
+
+### 37.2 Deduplication
+
+* Duplicate issues must not be repeated
+* A combination of:
+
+  * file
+  * variable
+  * issue
+    must be unique
+
+---
+
+### 37.3 Ordering
+
+* Objects: no strict ordering required
+* Issues within object: optional ordering
+
+---
+
+## 38. Processing Flow Update
+
+Replace the previous flat collection logic with:
+
+1. Initialize an empty dictionary keyed by file name
+2. For each detected issue:
+
+   * If file node does not exist → create it
+   * Append issue to the object's issue list
+3. Ensure no duplicates are inserted
+4. Serialize the final structure as JSON object
+
+---
+
+## 39. Validation Rules
+
+* The root must be a JSON object
+* Each object must contain an `issues` array
+* Each issue must contain:
+
+  * `variable`
+  * `issue`
+
+---
+
+## 40. Backward Compatibility
+
+* The previous flat array format is no longer allowed
+* All implementations must use the new grouped structure
+
+---
+
+## 41. Acceptance Criteria
+
+The feature is considered complete if:
+
+* `codereview.json` is generated
+* Issues are grouped per object
+* No duplicated file entries exist
+* All issues are correctly categorized under their object
+* The structure matches the defined schema
+
+---
+
+## 42. Final Rule
+
+The output structure must strictly follow this grouped format. Any deviation is considered invalid.
+
+
+# SPEC UPDATE — Transaction Variable Handling and Object Description
+
+## 43. Purpose
+
+Address inconsistencies in variable extraction for Transaction objects and extend the model to include object descriptions.
+
+---
+
+## 44. Problem Statement
+
+### 44.1 Missing Variables in Transactions
+
+* Transaction objects do not populate the `[VARIABLES]` section
+* This causes all detected variable usages to be flagged as `"undefined"` in `codereview.json`
+
+### 44.2 Missing Object Description
+
+* Object descriptions are not being extracted or persisted
+* This limits documentation completeness
+
+---
+
+## 45. Transaction Variable Handling
+
+### 45.1 Root Cause
+
+Transaction objects may not define variables in the same way as Procedures or WebPanels.
+
+Possible scenarios:
+
+* `<Variables>` node is absent
+* Variables are implicitly defined via:
+
+  * Attributes
+  * Rules
+  * Forms
+
+---
+
+## 46. Variable Extraction Strategy (Extended)
+
+### 46.1 Unified Rule
+
+All object types must produce a `[VARIABLES]` section, including Transactions.
+
+---
+
+### 46.2 Priority Sources for Variable Definition
+
+Variables must be resolved using the following priority:
+
+1. `<Variables>` node (explicit variables)
+2. Attributes (for Transactions)
+3. Variables inferred from rules (optional, non-mandatory)
+
+---
+
+### 46.3 Transaction-Specific Rule
+
+If `<Variables>` node does not exist:
+
+* The `[VARIABLES]` section must still be created
+* It must be initialized as empty
+
+```id="z3r4yo"
+[VARIABLES]
+```
+
+---
+
+### 46.4 Constraint
+
+* Absence of variables must NOT generate false "undefined" issues
+* Variable analysis must consider object type
+
+---
+
+## 47. Variable Analysis Adjustment
+
+### 47.1 New Rule
+
+For Transaction objects:
+
+* If no variables are explicitly defined:
+
+  * Do NOT classify all usages as undefined
+  * Variable validation must be skipped OR relaxed
+
+---
+
+### 47.2 Optional Strategy
+
+Implement conditional validation:
+
+* Strict validation → Procedures, WebPanels
+* Relaxed validation → Transactions
+
+---
+
+## 48. Object Description Extraction
+
+### 48.1 Source
+
+Object description must be extracted from:
+
+* `<Description>` node (if present)
+
+---
+
+### 48.2 Fallback
+
+If `<Description>` is not present:
+
+* Use alternative metadata if available (e.g., documentation fields)
+* If no data exists:
+
+  * Set description as empty
+
+---
+
+## 49. Object File — Description Section
+
+### 49.1 Section Name
+
+```id="x3p8ru"
+[DESCRIPTION]
+```
+
+---
+
+### 49.2 Format
+
+* Single block of text
+* Preserve original formatting if possible
+
+---
+
+### 49.3 Example
+
+```id="i5l2bc"
+[DESCRIPTION]
+Handles customer master data including address and tax information.
+```
+
+---
+
+## 50. Object File Structure Update
+
+Each object file must now include:
+
+1. Header
+2. Description
+3. Rules
+4. Variables
+5. Conditions
+6. Source
+7. Dependencies
+
+---
+
+## 51. Processing Flow Update
+
+Extend the flow:
+
+1. Parse object metadata
+2. Extract description
+3. Extract variables (with object-type-aware logic)
+4. Extract source
+5. Detect variable usage
+6. Apply variable validation rules (conditional by type)
+7. Generate object file including `[DESCRIPTION]` and `[VARIABLES]`
+
+---
+
+## 52. Validation Rules
+
+* All objects must include `[DESCRIPTION]` section
+* All objects must include `[VARIABLES]` section (even if empty)
+* Transactions must NOT produce false undefined variable errors
+
+---
+
+## 53. Acceptance Criteria
+
+The update is valid if:
+
+* Transaction objects include a `[VARIABLES]` section
+* No false "undefined" issues are generated for Transactions
+* All object files include a `[DESCRIPTION]` section
+* Description content is correctly extracted when available
+
+---
+
+## 54. Final Rule
+
+Parsing and validation logic must adapt to object type. A single rigid rule for all object types is not allowed.

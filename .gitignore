@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.venv/
+
+# Logs
+proceso.log
+
+# Generated files
+Kb_src/
+kbtree
+codereview.json
+
+# OS
+.DS_Store
+Thumbs.db
